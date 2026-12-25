@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<!-- saved from url=(0060)https://www.katygero.com/digitalpoetry/chromatic-typewriter/ -->
+<html lang="en">
+
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>munchie</title>
+
+  <style>
+    :root {
+      --font: Helvetica, "Times New Roman", Times, serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+
+    html {
+      background: rgb(250, 113, 39);
+      color: #000;
+    }
+
+    body {
+      margin: 0;
+      padding: 38px 12px;
+      font-family: var(--font);
+      font-size: clamp(14px, 1.2vw, 18px);
+      line-height: 1.35;
+    }
+
+    #title {
+      font-family: Helvetica, system-ui;
+      font-weight: bold;
+      color: #533908;
+      font-size: 35px;
+      text-align: center;
+      margin-bottom: 20px;
+      line-height: 1.5;
+      -webkit-text-stroke: 1px #fff5c1;
+    }
+
+    #key {
+      background: rgb(255, 244, 173);
+      width: min(100%, 210mm);
+      margin: 0 auto 35px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    #message {
+      width: min(100%, 210mm);
+      margin: 10px auto 35px;
+      padding: 0 10px;
+      text-align: left;
+      color: #0deeee;
+      white-space: pre-line;
+    }
+
+    img:not(.chochi) {
+      width: min(100%, 210mm);
+      margin: 10px auto 35px;
+      padding: 0 10px;
+    }
+
+    #page {
+      width: min(100%, 210mm);
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 22mm;
+      text-align: left;
+      background: rgb(255, 244, 173);
+      color: #533908;
+    }
+
+    .key-row {
+      margin: 0;
+      line-height: 1.7;
+    }
+
+    .key-label {
+      margin-right: 0.6em;
+    }
+
+    .pair {
+      white-space: nowrap;
+      margin-right: 0.55em;
+    }
+
+    .pair:last-child {
+      margin-right: 0;
+    }
+
+    .swatch,
+    .cell,
+    .gap,
+    .caret {
+      display: inline-block;
+      height: 1em;
+      vertical-align: baseline;
+      border-radius: 0;
+    }
+
+    .swatch {
+      margin-right: 0.15em;
+    }
+
+    .caret {
+      width: 2px;
+      background: black;
+      animation: blink 1s step-end infinite;
+    }
+
+    .chochi {
+      display: inline-block;
+      height: 1em;
+      width: auto;
+      vertical-align: baseline;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .chochi:hover {
+      transform: scale(1.15);
+    }
+
+    .line {
+      min-height: 1em;
+    }
+
+    @keyframes blink {
+      50% {
+        background: transparent;
+      }
+    }
+
+    /* MOBILE */
+    @media (max-width: 600px) {
+
+      body {
+        padding: 16px 10px;
+        font-size: 17px;
+        line-height: 1.4;
+      }
+
+      #key {
+        padding: 8px 5px;
+        margin-bottom: 20px;
+        font-size: 12px;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+
+      .key-row {
+        line-height: 1.9;
+      }
+
+      .key-label {
+        display: block;
+        font-weight: bold;
+        margin: 5px 0 0;
+      }
+
+      .pair {
+        margin-right: 5px;
+      }
+
+      #message {
+        padding: 0 5px;
+        margin: 15px auto;
+        font-size: 15px;
+      }
+
+      #page {
+        width: 100%;
+        min-height: 75vh;
+        padding: 25px 18px;
+      }
+
+    }
+
+    /*snow animation stuff*/
+
+    #snowCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="snowCanvas"></canvas>
+  <!-- deleted palette options -->
+  <div id="title"></div>
+  <div id="key"></div>
+  <div id="message"></div>
+  <div id="page">
+    <div class="line"><span class="caret"></span></div>
+  </div>
+  <script>
+
+
+    function buildPalette() {
+      const colors = [];
+      const saturation = 70;
+      for (let hue = 0; hue < 360; hue += 35) {
+        for (let lightness = 75; lightness > 30; lightness -= 20) {
+          colors.push(`hsl(${hue}, ${saturation}%, ${lightness}%)`);
+        }
+      }
+      return colors;
+    }
+
+
+
+    // Pick the band color for a character's position in its group.
+    function colorAt(index, band) {
+      return band[index % band.length];
+    }
+
+    // Return the current palette color for a character.
+    function colorFor(ch) {
+      const c = ch.toLowerCase();
+      const colors = PALETTES[palette][0];
+
+      let index = 0;
+
+      for (const [label, chars] of ROWS) {
+        const at = chars.indexOf(c);
+
+        if (at >= 0) {
+          return colorAt(index + at, colors);
+        }
+
+        index += chars.length;
+      }
+
+      return "#000000";
+    }
+
+    // Return the pixel width of a character in the page font.
+    function measure(ch) {
+      if (widths.has(ch)) return widths.get(ch);
+      const width = measureCtx.measureText(ch).width;
+      const safe = width > 0 ? width : 8;
+      widths.set(ch, safe);
+      return safe;
+    }
+    // separate func so my diff title font is accounted for
+    function measureTitle(ch) {
+      if (titleWidths.has(ch)) return titleWidths.get(ch);
+
+      const width = titleMeasureCtx.measureText(ch).width;
+      const safe = width > 0 ? width : 8;
+
+      titleWidths.set(ch, safe);
+      return safe;
+    }
+
+    // Draw the color key for the current palette.
+    function renderKey() {
+
+      keyEl.replaceChildren();
+      for (const [label, chars] of ROWS) {
+        const line = document.createElement("div");
+        line.className = "key-row";
+        const name = document.createElement("span");
+        name.className = "key-label";
+        name.textContent = label;
+        line.appendChild(name);
+
+        const list = Array.from(chars);
+        let i = 0;
+        while (i < list.length) {
+          const color = colorFor(list[i]);
+          let j = i + 1;
+          while (j < list.length && colorFor(list[j]) === color) j += 1;
+          const group = list.slice(i, j);
+          const pair = document.createElement("span");
+          pair.className = "pair";
+          const swatch = document.createElement("span");
+          swatch.className = "swatch";
+          swatch.style.background = color;
+          swatch.style.width = group.length === 1 ? `${measure(group[0])}px` : "1em";
+          const letters = document.createElement("span");
+          letters.textContent = group.length === 1 ? group[0] : group.join(" ");
+          pair.append(swatch, letters);
+          line.appendChild(pair);
+          i = j;
+        }
+        keyEl.appendChild(line);
+      }
+    }
+
+    // Draw the typed cells, keeping each cell's original color.
+    function renderPage() {
+      pageEl.replaceChildren();
+
+      let line = document.createElement("div");
+      line.className = "line";
+      pageEl.appendChild(line);
+
+      for (const glyph of glyphs) {
+
+        // Preserve line breaks
+        if (glyph.ch === "\n") {
+          line = document.createElement("div");
+          line.className = "line";
+          pageEl.appendChild(line);
+          continue;
+        }
+
+        // Render Chochi
+        if (glyph.ch === "%") {
+          const chochi = document.createElement("img");
+          chochi.className = "chochi";
+          chochi.src = revealed ? "chochi.png" : "duotone_chochi.png";
+          chochi.alt = revealed ? "Chochi" : "Chochi in duotone";
+
+          if (!revealed) {
+            chochi.addEventListener("click", revealText);
+          }
+
+          line.appendChild(chochi);
+          continue;
+        }
+
+        // Render regular text after reveal
+        const span = document.createElement("span");
+
+        if (revealed) {
+          span.textContent = glyph.ch;
+        } else if (glyph.ch === " ") {
+          span.className = "gap";
+          span.style.width = `${measure(" ")}px`;
+        } else {
+          span.className = "cell";
+          span.style.width = `${measure(glyph.ch)}px`;
+          span.style.background = glyph.color;
+        }
+
+        line.appendChild(span);
+      }
+
+      // Only show the blinking cursor before reveal
+      if (!revealed) {
+        const caret = document.createElement("span");
+        caret.className = "caret";
+        line.appendChild(caret);
+      }
+    }
+
+    function renderTitle(text) {
+      const titleEl = document.getElementById("title");
+      titleEl.replaceChildren();
+
+      if (revealed) {
+        titleEl.textContent = text;
+        return;
+      }
+
+      for (const ch of text) {
+        const span = document.createElement("span");
+
+        if (ch === " ") {
+          span.textContent = " ";
+        } else {
+          span.className = "cell";
+          span.style.background = colorFor(ch);
+          span.style.width = `${measureTitle(ch)}px`;
+        }
+
+        titleEl.appendChild(span);
+      }
+    }
+
+
+    let snowStarted = false;
+    function startSnow() {
+
+      if (snowStarted) return;
+      snowStarted = true;
+
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
+
+      const flakes = [];
+      const resolution = 5;
+      const columns = Math.ceil(canvas.width / resolution);
+      const pile = new Array(columns).fill(0);
+
+      function smoothColumn(i) {
+        if (i <= 0 || i >= pile.length - 1) return;
+
+        pile[i] =
+          pile[i - 1] * 0.25 +
+          pile[i] * 0.5 +
+          pile[i + 1] * 0.25;
+      }
+
+      function createFlake() {
+        flakes.push({
+          x: Math.floor(Math.random() * canvas.width / 4) * 4,
+          y: -4,
+          size: 4,
+          speed: Math.random() * 2 + 1,
+          drift: 0
+        });
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Move falling snow
+        for (let i = flakes.length - 1; i >= 0; i--) {
+          const flake = flakes[i];
+
+          flake.y += flake.speed;
+          flake.x += flake.drift;
+
+          const column = Math.floor(flake.x / resolution);
+          const safeColumn = Math.max(0, Math.min(columns - 1, column));
+
+          const ground = canvas.height - pile[safeColumn];
+
+          if (flake.y + flake.size >= ground) {
+            pile[safeColumn] += flake.size; // it can go forever, fill the entire screen, even
+            smoothColumn(safeColumn);
+            flakes.splice(i, 1);
+            continue;
+          }
+
+          // Draw falling pixel
+          ctx.fillStyle = "white";
+          ctx.fillRect(
+            Math.floor(flake.x),
+            Math.floor(flake.y),
+            flake.size,
+            flake.size
+          );
+        }
+
+        // Draw accumulated snowdrift
+        ctx.beginPath();
+        ctx.moveTo(0, canvas.height);
+
+        for (let i = 0; i < columns; i++) {
+          ctx.lineTo(
+            i * resolution,
+            canvas.height - pile[i]
+          );
+        }
+
+        ctx.lineTo(canvas.width, canvas.height);
+        ctx.closePath();
+
+        ctx.fillStyle = "white";
+        ctx.fill();
+
+        requestAnimationFrame(animate);
+      }
+
+      setInterval(createFlake, 40);
+      animate();
+    }
+
+
+    let revealed = false;
+
+    function revealText() {
+      if (revealed) return;
+
+      revealed = true;
+
+      renderPage();
+      renderTitle(titleText);
+
+      const chochi_img = document.createElement("img");
+      chochi_img.src = "chochi2.jpg";
+      chochi_img.alt = "Chochi tongue out";
+
+      document.getElementById("message").replaceChildren("U solved it! Happy New Year from Munchie and Chochi (& Amelia <3)", chochi_img);
+
+      startSnow();
+    }
+
+    function addCharacter(ch) {
+      const glyph = { ch };
+
+      if (ch !== "%" && ch !== " " && ch !== "\n") {
+        glyph.color = colorFor(ch);
+      }
+
+      glyphs.push(glyph);
+    }
+
+    // to update measurements if window gets resized (thus font size changes too)
+    function updateFontMeasurements() {
+      const bodyStyle = getComputedStyle(document.body);
+      const titleStyle = getComputedStyle(document.getElementById("title"));
+
+      measureCtx.font = bodyStyle.font;
+      titleMeasureCtx.font = titleStyle.font;
+
+      widths.clear();
+      titleWidths.clear();
+
+      renderTitle(titleText);
+      renderPage();
+    }
+
+    // this is the on_load
+
+    // loading CHROMATIC title at top of pg
+    const titleText = "MUNCHIE ON NEW YEAR’S DAY";
+    const LETTERS = "abcdefghijklmnopqrstuvwxyz";
+    const MARKS = ".,!’–";
+    const ROWS = [
+      ["letters", LETTERS],
+      ["punctuation", MARKS]
+    ];
+    const PALETTES = {
+      beach: [
+        buildPalette(),
+      ],
+    };
+    let palette = "beach";
+    const glyphs = [];
+    const widths = new Map();
+    const titleWidths = new Map();
+    const measureCtx = document.createElement("canvas").getContext("2d");
+    const titleMeasureCtx = document.createElement("canvas").getContext("2d");
+    const keyEl = document.getElementById("key");
+    const pageEl = document.getElementById("page");
+    window.addEventListener("resize", updateFontMeasurements);
+    updateFontMeasurements();
+    renderTitle(titleText);
+    renderKey();
+    // deleted the palette options section here
+
+    // set my starting text
+    const mystartingtext = `Munchie woke up early. He was excited– it was the first day of the New Year! He did a biiiiig stretch and jumped out of bed. It was time to start his new rituals.
+
+First, brushing teeth. He opened up his new toothbrush. It was the same model as before, but fresh and clean, this one in green.
+
+Then he stumbled downstairs to the kitchen. Coffee in the mokapot he’d gotten from his friend Phnephne. He’d been practising his coffee art. Honey in the espresso, french press milk, cinnamon on top, and a velvety pour into the shape of a little dog with floppy ears like his.
+
+He sat with his new paper–screen reader and had a relaxed morning. His dog Chochi% sat with him.
+
+He took Chochi out for a walk. It was a beautiful day outside and there was a light coating of fluffy snow. Chochi loved the snow and the two of them ran and played.
+
+THE END.
+`;
+
+
+    // loading message at top of pg
+    document.getElementById("message").replaceChildren(`The ways to read these secrets are few
+One is more tedious than option two
+I won’t tell you exactly what to do
+To reveal the prize sacred and true
+But if you search around this page a while
+You’ll find something that makes you smile
+Give it a tap and see what might show
+If done right you'll see some fresh-fallen snow
+`);
+    let time = 100;
+
+    for (let i = 0; i < mystartingtext.length; i++) {
+      const ch = mystartingtext[i];
+
+      setTimeout(() => {
+        addCharacter(ch);
+        renderPage();
+      }, time);
+
+      if (ch === "." || ch === "!") {
+        time += 700;
+      } else if (ch === "\n") {
+        time += 300;
+      } else {
+        time += 100;
+      }
+    }
+  </script>
+</body>
+
+</html>
