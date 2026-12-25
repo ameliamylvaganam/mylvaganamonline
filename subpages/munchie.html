@@ -321,7 +321,7 @@
         if (glyph.ch === "%") {
           const chochi = document.createElement("img");
           chochi.className = "chochi";
-          chochi.src = revealed ? "chochi.png" : "duotone_chochi.png";
+          chochi.src = revealed ? "assets/chochi.png" : "assets/duotone_chochi.png";
           chochi.alt = revealed ? "Chochi" : "Chochi in duotone";
 
           if (!revealed) {
@@ -491,7 +491,7 @@
       renderTitle(titleText);
 
       const chochi_img = document.createElement("img");
-      chochi_img.src = "chochi2.jpg";
+      chochi_img.src = "assets/chochi2.jpg";
       chochi_img.alt = "Chochi tongue out";
 
       document.getElementById("message").replaceChildren("U solved it! Happy New Year from Munchie and Chochi (& Amelia <3)", chochi_img);
